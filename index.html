@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Школьный дневник</title>
-<meta name="claude:search" content="Школьный дневник: офлайн-приложение для телефона. Расписание уроков с понедельника по субботу, домашние задания с чекбоксами, сроками и приоритетами, список невыполненного ДЗ, экспорт и импорт резервной копии. Стиль нативного приложения iOS, светлая и тёмная темы.">
+<meta name="claude:search" content="Школьный дневник: офлайн-приложение для телефона. Расписание уроков с понедельника по субботу, домашние задания с чекбоксами, сроками и приоритетами, список невыполненного ДЗ, оценки по предметам (10-балльная шкала) со средним баллом и расчётом нужных оценок, экспорт и импорт резервной копии. Стиль нативного приложения iOS, светлая и тёмная темы.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -71,6 +71,14 @@ nav{display:flex;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdr
 .fl input,.fl textarea,.fl select{width:100%;font:inherit;font-size:17px;color:var(--tx);background:var(--cd);border:0;border-radius:12px;padding:12px 14px;outline:0;-webkit-appearance:none;appearance:none;min-height:46px}
 .dng{width:100%;margin-top:18px;background:var(--cd);color:var(--rd);border-radius:12px;padding:14px;font-weight:600}
 .pn p{color:var(--sb);margin:6px 4px 14px}
+.avg{text-align:center;padding:16px}.avg b{display:block;font-size:48px;line-height:1.1;margin:4px 0}.avg small,.av{color:var(--sb)}
+.av{font-size:20px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 14px 14px}
+.gch{width:40px;height:40px;border-radius:12px;font-size:18px;font-weight:700;background:var(--sp)}
+.g5{color:var(--gn)!important}.g4{color:#30b0c7!important}.g3{color:var(--or)!important}.g2{color:var(--rd)!important}
+.gg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:12px}.gg button{height:48px;border-radius:12px;background:var(--bg);font-size:20px;font-weight:600}
+.stp{display:flex;align-items:center;justify-content:center;gap:20px;padding:12px}.stp button{width:44px;height:44px;border-radius:50%;background:var(--bg);font-size:24px;color:var(--ac)}.stp b{font-size:28px;min-width:70px;text-align:center}
+.ln{padding:4px 16px 16px;line-height:1.7}
 </style>
 </head>
 <body>
@@ -80,6 +88,7 @@ nav{display:flex;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdr
 <nav>
 <button class="tb" data-a="tab" data-t="sched"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Расписание</button>
 <button class="tb" data-a="tab" data-t="all"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg>Все ДЗ<b id="bdg" hidden></b></button>
+<button class="tb" data-a="tab" data-t="gr"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Оценки</button>
 <button class="tb" data-a="tab" data-t="set"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Настройки</button>
 </nav>
 </div>
@@ -89,7 +98,8 @@ nav{display:flex;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdr
 const $=s=>document.querySelector(s),K='diary_v1',TK='diary_theme';
 const MON=['янв.','февр.','мар.','апр.','мая','июн.','июл.','авг.','сент.','окт.','нояб.','дек.'],DN=['Пн','Вт','Ср','Чт','Пт','Сб'];
 let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
-if(!S||!S.sched||!Array.isArray(S.hw))S={sched:{1:[],2:[],3:[],4:[],5:[],6:[]},hw:[]};
+if(!S||!S.sched||!Array.isArray(S.hw))S={sched:{1:[],2:[],3:[],4:[],5:[],6:[]},hw:[],gr:[]};
+S.gr=S.gr||[];S.tg=S.tg||{};
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const pad=n=>String(n).padStart(2,'0');
@@ -97,7 +107,7 @@ const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>new Date(s+'T12:00:00');
 const fmt=d=>d.getDate()+' '+MON[d.getMonth()];
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let tab='sched',wk=0,day=1,filter='act',edit=false,SH=null;
+let tab='sched',wk=0,day=1,filter='act',edit=false,SH=null,gs=null;
 {const g=new Date().getDay();if(g===0)wk=1;else day=g}
 try{const t=localStorage.getItem(TK);if(t)document.documentElement.dataset.theme=t}catch(e){}
 const dateOf=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+wk*7+n-1);return d};
@@ -151,10 +161,46 @@ function vSet(){
  <button class="big d" data-a="rst">Удалить все данные</button>
  <p class="empty" style="margin:20px">Данные хранятся только на этом устройстве, в памяти браузера. Приложение работает без интернета. Иногда делайте экспорт, чтобы не потерять данные.</p></div>`];
 }
+const gc=v=>v>=8?'g5':v>=6?'g4':v>=4?'g3':'g2';
+const avg=a=>a.length?a.reduce((s,x)=>s+x.v,0)/a.length:0;
+const f2=n=>n.toFixed(2).replace('.',',');
+function vGrD(){
+ const k=gs.trim().toLowerCase(),a=S.gr.filter(x=>x.subj.trim().toLowerCase()==k).sort((p,q)=>p.date<q.date?-1:1),n=a.length,s=a.reduce((p,x)=>p+x.v,0),av=n?s/n:0,T=S.tg[k]||8,E=1e-9,ft=x=>String(x).replace('.',',');
+ let r='';
+ if(!n)r='Добавьте хотя бы одну оценку.';
+ else if(av>=T-E){const x=Math.max(1,Math.ceil(T*(n+1)-s-E));r=`Цель уже достигнута. Чтобы её удержать, следующая оценка должна быть не ниже <b>${x}</b>.`}
+ else{const L=[];for(let g=10;g>T;g--){const c=Math.ceil((T*n-s)/(g-T)-E);if(c<=99)L.push(`${c} × <b>${g}</b>`)}
+  r=L.length?`Чтобы средний балл стал не ниже ${ft(T)}, нужно получить подряд (любой вариант):<br>`+L.join('<br>'):'Эта цель практически недостижима.'}
+ return [`<button class="lnk" data-a="gb" style="padding-left:0">‹ Оценки</button><h1 style="margin-top:0">${esc(gs)}</h1>`,
+ `<div class="pad"><div class="card avg"><small>Средний балл</small><b class="${n?gc(av):''}">${n?f2(av):'—'}</b><small>Оценок: ${n}</small></div>
+ <div class="gh">Добавить оценку</div><div class="card"><div class="gg">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-a="ag" data-v="${v}">${v}</button>`).join('')}</div></div>
+ ${n?`<div class="gh">Оценки (нажмите, чтобы изменить)</div><div class="card"><div class="chips" style="padding-top:12px">${a.map(x=>`<button class="gch ${gc(x.v)}" data-a="eg" data-id="${x.id}">${x.v}</button>`).join('')}</div></div>`:''}
+ <div class="gh">Хочу средний балл</div><div class="card"><div class="stp"><button data-a="tt" data-v="-0.5">−</button><b>${ft(T)}</b><button data-a="tt" data-v="0.5">+</button></div><div class="ln">${r}</div></div></div>`];
+}
+function vGr(){
+ const mp=new Map(),add=n=>{n=n.trim();if(n&&!mp.has(n.toLowerCase()))mp.set(n.toLowerCase(),n)};
+ Object.values(S.sched).flat().forEach(l=>add(l.s));S.gr.forEach(g=>add(g.subj));
+ const subs=[...mp.entries()].sort((a,b)=>a[1].localeCompare(b[1],'ru'));
+ const hd='<div class="row"><h1>Оценки</h1><button class="lnk" data-a="ng">+ Оценка</button></div>';
+ let m=`<div class="card avg"><small>Средний балл</small><b class="${S.gr.length?gc(avg(S.gr)):''}">${S.gr.length?f2(avg(S.gr)):'—'}</b><small>Оценок: ${S.gr.length}</small></div>`;
+ subs.forEach(([k,n])=>{
+  const g=S.gr.filter(x=>x.subj.trim().toLowerCase()==k).sort((a,b)=>a.date<b.date?-1:1);
+  m+=`<div class="card"><div class="ls" data-a="gs" data-s="${esc(n)}"><div class="nm"><b>${esc(n)}</b><small>Цель и расчёт ›</small></div><b class="av ${g.length?gc(avg(g)):''}">${g.length?f2(avg(g)):'—'}</b></div>${g.length?`<div class="chips">${g.map(x=>`<button class="gch ${gc(x.v)}" data-a="eg" data-id="${x.id}">${x.v}</button>`).join('')}</div>`:''}</div>`});
+ if(!subs.length)m+='<p class="empty">Добавьте уроки в расписание или нажмите «+ Оценка».</p>';
+ return [hd,'<div class="pad">'+m+'</div>'];
+}
+function gradeForm(id,sj){
+ const o=id?S.gr.find(x=>x.id==id):null,g=o||{subj:sj||'',v:8,date:today(),note:''};
+ const subs=[...new Set([...Object.values(S.sched).flat().map(x=>x.s.trim()),...S.gr.map(x=>x.subj)])].filter(Boolean);
+ sheet(o?'Оценка':'Новая оценка',`<div class="fl"><label>Предмет</label><input id="f1" list="dl" value="${esc(g.subj)}" autocomplete="off"><datalist id="dl">${subs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><label>Оценка</label><select id="f2">${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option ${g.v==n?'selected':''}>${n}</option>`).join('')}</select><label>Дата</label><input type="date" id="f3" value="${g.date}"><label>Заметка</label><input id="f4" value="${esc(g.note)}" placeholder="Контрольная, диктант…"></div>`,
+ ()=>{const s=val('f1');if(!s)return;const r={subj:s,v:+$('#f2').value,date:$('#f3').value||today(),note:val('f4')};
+  if(o)Object.assign(o,r);else S.gr.push({id:uid(),...r});save();closeSh();render()},
+ o?()=>{S.gr=S.gr.filter(x=>x.id!=id);save();closeSh();render()}:null);
+}
 function render(){
  document.querySelectorAll('.tb').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
  const n=S.hw.filter(h=>!h.done).length;$('#bdg').textContent=n;$('#bdg').hidden=!n;
- const [h,m]=tab=='sched'?vSched():tab=='all'?vAll():vSet();
+ const [h,m]=tab=='sched'?vSched():tab=='all'?vAll():tab=='gr'?(gs?vGrD():vGr()):vSet();
  $('#hd').innerHTML=h;$('#mn').innerHTML=m;
 }
 function sheet(title,body,ok,del,label){
@@ -191,7 +237,7 @@ $('#fi').addEventListener('change',e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  const r=new FileReader();r.onload=()=>{
   try{const o=JSON.parse(r.result);if(!o.sched||!Array.isArray(o.hw))throw 0;
-   confirmSh('Импорт','Текущие данные будут заменены данными из файла.',()=>{S=o;for(let i=1;i<=6;i++)S.sched[i]=S.sched[i]||[];save();render()},'Заменить')}
+   confirmSh('Импорт','Текущие данные будут заменены данными из файла.',()=>{S=o;for(let i=1;i<=6;i++)S.sched[i]=S.sched[i]||[];S.gr=S.gr||[];S.tg=S.tg||{};save();render()},'Заменить')}
   catch(x){confirmSh('Ошибка','Файл не похож на резервную копию дневника.',()=>{},'ОК')}};
  r.readAsText(f);
 });
@@ -201,10 +247,16 @@ document.addEventListener('click',e=>{
  if(a=='x')closeSh();
  else if(a=='ok'){SH&&SH.ok()}
  else if(a=='del'){SH&&SH.del()}
- else if(a=='tab'){tab=t.dataset.t;render();$('#mn').scrollTop=0}
+ else if(a=='tab'){tab=t.dataset.t;gs=null;render();$('#mn').scrollTop=0}
  else if(a=='day'){day=+v;render()}
  else if(a=='wk'){wk+=+v;render()}
  else if(a=='edit'){edit=!edit;render()}
+ else if(a=='ng')gradeForm(0,t.dataset.s);
+ else if(a=='gs'){gs=t.dataset.s;render();$('#mn').scrollTop=0}
+ else if(a=='gb'){gs=null;render()}
+ else if(a=='ag'){S.gr.push({id:uid(),subj:gs,v:+v,date:today(),note:''});save();render()}
+ else if(a=='tt'){const k=gs.trim().toLowerCase();S.tg[k]=Math.min(10,Math.max(1,(S.tg[k]||8)+ +v));save();render()}
+ else if(a=='eg')gradeForm(id);
  else if(a=='el')lessonForm(id);
  else if(a=='nh')hwForm(null,id);
  else if(a=='eh')hwForm(id);
@@ -213,7 +265,7 @@ document.addEventListener('click',e=>{
   v=='auto'?delete document.documentElement.dataset.theme:document.documentElement.dataset.theme=v;render()}
  else if(a=='exp')exportData();
  else if(a=='imp')$('#fi').click();
- else if(a=='rst')confirmSh('Удалить всё?','Расписание и все задания будут удалены без возможности восстановления.',()=>{S={sched:{1:[],2:[],3:[],4:[],5:[],6:[]},hw:[]};save();render()},'Удалить');
+ else if(a=='rst')confirmSh('Удалить всё?','Расписание и все задания будут удалены без возможности восстановления.',()=>{S={sched:{1:[],2:[],3:[],4:[],5:[],6:[]},hw:[],gr:[],tg:{}};save();render()},'Удалить');
  else if(a=='tg'){
   const h=S.hw.find(x=>x.id==id);if(!h)return;h.done=!h.done;save();
   document.querySelectorAll(`.hw[data-id="${id}"]`).forEach(el=>el.classList.toggle('done',h.done));
