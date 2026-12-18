@@ -110,7 +110,7 @@ const MON=['янв.','февр.','мар.','апр.','мая','июн.','июл.
 let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!S.sched||!Array.isArray(S.hw))S={sched:{1:[],2:[],3:[],4:[],5:[],6:[]},hw:[]};
 function norm(){
- if(!Array.isArray(S.grades))S.grades=[];
+ if(!Array.isArray(S.gr))S.gr=[];
  if(!S.qo||typeof S.qo!=='object')S.qo={};
  /* qs: начало каждой четверти (YYYY-MM-DD) и конец года */
  if(!Array.isArray(S.qs)||S.qs.length!==5){const y=new Date();const Y=y.getMonth()>=7?y.getFullYear():y.getFullYear()-1;
@@ -172,17 +172,18 @@ const RN=['I','II','III','IV'];
 /* номер четверти (0..3) по дате; вне диапазона — ближайшая */
 function qOf(d){let q=0;for(let i=0;i<4;i++)if(d>=S.qs[i])q=i;return q}
 /* школьное округление: .5 и выше — вверх */
-const rnd=x=>Math.min(5,Math.max(2,Math.floor(x+0.5+1e-9)));
+const rnd=x=>Math.min(10,Math.max(1,Math.floor(x+0.5+1e-9)));
 const avg=a=>a.length?a.reduce((s,g)=>s+g.v,0)/a.length:null;
-const gsubs=()=>{const o=[];Object.values(S.sched).flat().concat(S.grades).forEach(x=>{const n=(x.s||x.subj||'').trim();if(n&&!o.some(y=>y.toLowerCase()==n.toLowerCase()))o.push(n)});return o.sort((a,b)=>a.localeCompare(b,'ru'))};
-const gOf=(s,q)=>S.grades.filter(g=>g.subj.toLowerCase()==s.toLowerCase()&&qOf(g.date)===q);
+const gsubs=()=>{const o=[];Object.values(S.sched).flat().concat(S.gr).forEach(x=>{const n=(x.s||x.subj||'').trim();if(n&&!o.some(y=>y.toLowerCase()==n.toLowerCase()))o.push(n)});return o.sort((a,b)=>a.localeCompare(b,'ru'))};
+const gOf=(s,q)=>S.gr.filter(g=>g.subj.toLowerCase()==s.toLowerCase()&&qOf(g.date)===q);
 const okey=s=>s.trim().toLowerCase();
 /* итог четверти: ручная правка приоритетнее авто */
 function qRes(s,q){
  const a=avg(gOf(s,q)),auto=a==null?null:rnd(a),o=(S.qo[okey(s)]||{})[q];
  return{a,auto,man:o!=null,v:o!=null?o:auto};
 }
-const gcls=v=>v?'g'+Math.round(v):'';
+const gb=v=>v>=9?'g5':v>=7?'g4':v>=5?'g3':'g2';
+const gcls=v=>v?gb(v):'';
 const ruGr=n=>n%10==1&&n%100!=11?'оценка':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'оценки':'оценок';
 
 function vGr(){
@@ -191,27 +192,27 @@ function vGr(){
  if(!subs.length)return[hd,'<p class="empty">Предметов пока нет.<br>Добавьте уроки в расписании или нажмите «+ Оценка».</p>'];
  let m='';
  if(gtab=='list'){
-  m=subs.map(s=>{const L=S.grades.filter(g=>g.subj.toLowerCase()==s.toLowerCase()).sort((a,b)=>a.date<b.date?-1:1);
+  m=subs.map(s=>{const L=S.gr.filter(g=>g.subj.toLowerCase()==s.toLowerCase()).sort((a,b)=>a.date<b.date?-1:1);
    const a=avg(L);
-   return `<div class="card"><div class="gt"><b>${esc(s)}</b><small>${L.length?`${L.length} ${ruGr(L.length)} · ср. ${a.toFixed(2).replace('.',',')}`:'нет оценок'}</small></div>${L.length?`<div class="gl">${L.map(g=>`<button class="gc g${g.v}" data-a="eg" data-id="${g.id}">${g.v}</button>`).join('')}</div>`:''}</div>`}).join('');
+   return `<div class="card"><div class="gt"><b>${esc(s)}</b><small>${L.length?`${L.length} ${ruGr(L.length)} · ср. ${a.toFixed(2).replace('.',',')}`:'нет оценок'}</small></div>${L.length?`<div class="gl">${L.map(g=>`<button class="gc ${gb(g.v)}" data-a="eg" data-id="${g.id}">${g.v}</button>`).join('')}</div>`:''}</div>`}).join('');
  }else{
   m=`<div class="card"><table class="qt"><tr><th>Предмет</th>${RN.map(r=>`<th>${r}</th>`).join('')}</tr>${subs.map(s=>`<tr><td>${esc(s)}</td>${[0,1,2,3].map(q=>{const r=qRes(s,q);
    return `<td><button class="qb ${r.v?gcls(r.v):'e'} ${r.man?'mn':''}" data-a="eq" data-s="${esc(s)}" data-q="${q}">${r.v||'—'}${r.a!=null?`<small>${r.a.toFixed(2).replace('.',',')}</small>`:''}</button></td>`}).join('')}</tr>`).join('')}</table></div>
-  <p class="hint">Оценки считаются сами: среднее за четверть, округлённое по школьным правилам (4,5 → 5). Нажмите на оценку, чтобы поставить свою; синяя точка — оценка выставлена вручную.</p>`;
+  <p class="hint">Оценки считаются сами: среднее за четверть, округлённое по школьным правилам (8,5 → 9). Нажмите на оценку, чтобы поставить свою (1–10); синяя точка — оценка выставлена вручную.</p>`;
  }
  return[hd,'<div class="pad">'+m+'</div>'];
 }
 function gradeForm(id){
- const old=id?S.grades.find(x=>x.id==id):null,subs=gsubs();
- const g=old||{subj:'',v:5,date:today()};
- sheet(old?'Оценка':'Новая оценка',`<div class="fl"><label>Предмет</label><input id="f1" list="dl2" value="${esc(g.subj)}" autocomplete="off"><datalist id="dl2">${subs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><label>Оценка</label><select id="f2">${[5,4,3,2].map(n=>`<option value="${n}" ${g.v==n?'selected':''}>${n}</option>`).join('')}</select><label>Дата</label><input type="date" id="f3" value="${g.date}"></div>`,
- ()=>{const subj=val('f1'),date=$('#f3').value||today();if(!subj)return;const o={subj,v:+$('#f2').value,date};
-  if(old)Object.assign(old,o);else S.grades.push({id:uid(),...o});save();closeSh();render()},
- old?()=>{S.grades=S.grades.filter(x=>x.id!=id);save();closeSh();render()}:null);
+ const old=id?S.gr.find(x=>x.id==id):null,subs=gsubs();
+ const g=old||{subj:'',v:9,date:today(),note:''};
+ sheet(old?'Оценка':'Новая оценка',`<div class="fl"><label>Предмет</label><input id="f1" list="dl2" value="${esc(g.subj)}" autocomplete="off"><datalist id="dl2">${subs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><label>Оценка</label><select id="f2">${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}" ${g.v==n?'selected':''}>${n}</option>`).join('')}</select><label>Дата</label><input type="date" id="f3" value="${g.date}"><label>Заметка</label><input id="f4" value="${esc(g.note||'')}"></div>`,
+ ()=>{const subj=val('f1'),date=$('#f3').value||today();if(!subj)return;const o={subj,v:+$('#f2').value,date,note:val('f4')};
+  if(old)Object.assign(old,o);else S.gr.push({id:uid(),...o});save();closeSh();render()},
+ old?()=>{S.gr=S.gr.filter(x=>x.id!=id);save();closeSh();render()}:null);
 }
 function quarterForm(s,q){
  const r=qRes(s,q),k=okey(s);
- sheet(esc(s)+', '+RN[q]+' четверть',`<div class="fl"><label>Среднее: ${r.a==null?'нет оценок':r.a.toFixed(2).replace('.',',')} · авто: ${r.auto||'—'}</label><select id="f1"><option value="">Авто${r.auto?' ('+r.auto+')':''}</option>${[5,4,3,2].map(n=>`<option value="${n}" ${r.man&&r.v==n?'selected':''}>${n}</option>`).join('')}</select></div>`,
+ sheet(esc(s)+', '+RN[q]+' четверть',`<div class="fl"><label>Среднее: ${r.a==null?'нет оценок':r.a.toFixed(2).replace('.',',')} · авто: ${r.auto||'—'}</label><select id="f1"><option value="">Авто${r.auto?' ('+r.auto+')':''}</option>${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}" ${r.man&&r.v==n?'selected':''}>${n}</option>`).join('')}</select></div>`,
  ()=>{const v=$('#f1').value;S.qo[k]=S.qo[k]||{};
   if(v==='')delete S.qo[k][q];else S.qo[k][q]=+v;
   if(!Object.keys(S.qo[k]).length)delete S.qo[k];save();closeSh();render()},null);
